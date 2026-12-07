@@ -210,6 +210,7 @@ syscall(void)
 
   // get the current process being ran
   num = curproc->tf->eax;
+
   if(num > 0 && num < NELEM(syscalls) && syscalls[num]) {
 
     // TASK 1

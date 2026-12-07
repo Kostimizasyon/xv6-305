@@ -114,9 +114,11 @@ sys_getpinfo(void)
   struct pstat* ps;
   int n;
 
+  // get the adress of ptr
   if ( argptr(0, (char**)&ps, sizeof(*ps)) < 0 ) {
     return -1;
   }
 
+  // modify the ps with the proctable
   return getpinfo(ps);
 }

@@ -83,6 +83,20 @@ ifdef TRACE
 CFLAGS += -DTRACE
 endif
 
+# Rigged lottery scheduler: build with `make qemu-nox RIGGED=1`
+# Override defaults, e.g. `make qemu-nox RIGGED=1 TICK_LIMIT=5`
+# Run `make clean` after changing any of these.
+ifdef RIGGED
+TICK_LIMIT ?= 15
+PUNISHMENT ?= 10
+FIXED_TICKET ?= 20
+
+CFLAGS += -DRIGGED
+CFLAGS += -DTICK_LIMIT=$(TICK_LIMIT)
+CFLAGS += -DPUNISHMENT=$(PUNISHMENT)
+CFLAGS += -DFIXED_TICKET=$(FIXED_TICKET)
+endif
+
 ASFLAGS = -m32 -gdwarf-2 -Wa,-divide -fcf-protection=none
 # FreeBSD ld wants ``elf_i386_fbsd''
 LDFLAGS += -m $(shell $(LD) -V | grep elf_i386 2>/dev/null | head -n 1)
@@ -187,8 +201,9 @@ UPROGS=\
 	_usertests\
 	_wc\
 	_zombie\
-	_readtest\
-	_lotterytest\
+	_read_test\
+	_lottery_test\
+	_starvation_test
 
 fs.img: mkfs README $(UPROGS)
 	./mkfs fs.img README $(UPROGS)

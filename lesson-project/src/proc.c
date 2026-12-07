@@ -12,6 +12,7 @@ static unsigned long rand_state = 1;
 
 // task 2
 // no clue how it works ngl
+
 uint
 rand() {
   rand_state = rand_state * 1664525 + 1013904223;
@@ -356,7 +357,9 @@ scheduler(void)
   c->proc = 0;
 
   for(;;){
+
     total_tickets = 0;
+
     // Enable interrupts on this processor.
     sti();
 
@@ -370,12 +373,18 @@ scheduler(void)
     }
 
     // if no process exists just try again
-    if (total_tickets == 0) {
+    if (total_tickets < 1) {
        release(&ptable.lock);
        continue;
     }
 
     // match interval to process that needs to run, continue till no process remains
+
+      #ifdef RIGGED
+
+      selected_interval = FIXED_TICKET;
+      
+      #else
 
       // get a rand num
       rand_num = rand();
@@ -383,14 +392,17 @@ scheduler(void)
       // get the interval of the winner
       selected_interval = rand_num % total_tickets;
 
+      #endif
+
       // as memory is a larger concern than runtime i will do this instead of 
       // one less for loop with an array holding info
       uint curr = 0;
       i = -1;
 
-      for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+      for(p = ptable.proc; p < &ptable.proc[NPROC]; p++) {
         // get index of the winner
         i++;
+
         if(p->state != RUNNABLE) {
           // dont count tickets for non runnable processes
           continue;
@@ -400,8 +412,33 @@ scheduler(void)
         if (curr > selected_interval) {
           winner = p;
           winner->ticks++;
+
+          #ifdef RIGGED
+
+          // redistribute the tickets and punish the winning process
+          if (winner->ticks >= TICK_LIMIT) {
+            // never drop below 1 ticket
+            int removed = PUNISHMENT;
+            if (winner->tickets - removed < 1)
+              removed = winner->tickets - 1;
+
+            winner->tickets -= removed;
+
+            // give the removed tickets to other runnable processes, 1 each
+            struct proc *q;
+            for (q = ptable.proc; q < &ptable.proc[NPROC] && removed > 0; q++) {
+              if (q->state != RUNNABLE || q == winner)
+                continue;
+              q->tickets += 1;
+              removed--;
+            }
+          }
+
+          #endif
+
           break;
-        }
+        }       
+
     }
 
       pstat.inuse[i] = 1;
@@ -411,13 +448,19 @@ scheduler(void)
 
       // Switch to winner
       c->proc = winner;
+
       switchuvm(winner);
+
       winner->state = RUNNING;
 
       swtch(&(c->scheduler), winner->context);
+
       switchkvm();
+
       // reset the proc
       c->proc = 0;
+
+      release(&ptable.lock);
 
     // og
 
@@ -448,8 +491,6 @@ scheduler(void)
     //   release(&ptable.lock);
     //
     // }
-
-    release(&ptable.lock);
   }
 }
 
@@ -635,26 +676,31 @@ procdump(void)
 int
 getpinfo(struct pstat *ps)
 {
+  // nullcheck
   if(ps == 0)
     return -1;
 
   struct proc *p;
   int i = 0;
 
+  // lock the table so we dont trigger a race / corrupt data
   acquire(&ptable.lock);
+
   for(p = ptable.proc; p < &ptable.proc[NPROC]; p++, i++){
     if(p->state != UNUSED){
       ps->inuse[i] = 1;
       ps->pid[i] = p->pid;
       ps->tickets[i] = p->tickets;
       ps->ticks[i] = p->ticks;
-    } else {
+    }
+    else {
       ps->inuse[i] = 0;
       ps->pid[i] = 0;
       ps->tickets[i] = 0;
       ps->ticks[i] = 0;
     }
   }
+
   release(&ptable.lock);
   return 0;
 }
