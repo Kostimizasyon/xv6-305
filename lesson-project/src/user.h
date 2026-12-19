@@ -29,6 +29,9 @@ int readcount(void);
 // task 2
 int settickets(int);
 int getpinfo(struct pstat *);
+// task 3
+int clone(void(*fnc)(void*, void*), void* arg1, void* arg2, void* stack);
+int join(void** stack);
 
 // ulib.c
 int stat(const char*, struct stat*);
@@ -43,3 +46,11 @@ void* memset(void*, int, uint);
 void* malloc(uint);
 void free(void*);
 int atoi(const char*);
+
+// ulib threadlib
+void lock_init(lock_t *lock);
+void lock_acquire(lock_t *lock);
+void lock_release(lock_t *lock);
+
+int thread_create(void(* func)(void*, void*), void* arg1, void* arg2);
+int thread_join(void);

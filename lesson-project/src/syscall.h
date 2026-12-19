@@ -27,3 +27,7 @@
 // task 2
 #define SYS_settickets 23
 #define SYS_getpinfo 24
+
+// task 3
+#define SYS_clone 25
+#define SYS_join 26

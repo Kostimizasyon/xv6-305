@@ -294,8 +294,8 @@ exit(void)
 int
 wait(void)
 {
-  struct proc *p;
-  int havekids, pid;
+  struct proc *p, *q;
+  int havekids, pid, shared;
   struct proc *curproc = myproc();
   
   acquire(&ptable.lock);
@@ -303,7 +303,9 @@ wait(void)
     // Scan through table looking for exited children.
     havekids = 0;
     for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
-      if(p->parent != curproc)
+      // task 3
+      // we add checking if the new proc is a curproc
+      if(p->parent != curproc || p->pgdir == curproc->pgdir)
         continue;
       havekids = 1;
       if(p->state == ZOMBIE){
@@ -311,7 +313,22 @@ wait(void)
         pid = p->pid;
         kfree(p->kstack);
         p->kstack = 0;
-        freevm(p->pgdir);
+
+        // Free address space only if no other process/thread still references it.
+        shared = 0;
+        for(q = ptable.proc; q < &ptable.proc[NPROC]; q++){
+          if(q != p && q->state != UNUSED && q->pgdir == p->pgdir){
+            shared = 1;
+            break;
+          }
+        }
+
+        if (!shared)
+          freevm(p->pgdir);
+
+        p->pgdir = 0;
+        p->sz = 0;
+        p->ustack = 0;
         p->pid = 0;
         p->parent = 0;
         p->name[0] = 0;
@@ -703,4 +720,129 @@ getpinfo(struct pstat *ps)
 
   release(&ptable.lock);
   return 0;
+}
+
+// task 3
+
+// we need to create the new process, copy over necesary
+// data from the cur proc, give it its own stack, will call exit
+// after passed func is done
+
+int 
+clone(void (*func)(void*, void* ), void* arg1, void* arg2, void* stack) 
+{
+  int i, pid;
+  struct proc *np;
+
+  struct proc *parent = myproc();
+
+  // Validate stack: non-null, page-aligned, and fits one full page inside parent->sz.
+  if(stack == 0 || ((uint)stack % PGSIZE) != 0)
+    return -1;
+  if((uint)stack >= parent->sz || (uint)stack + PGSIZE > parent->sz)
+    return -1;
+
+  // Allocate process.
+  if((np = allocproc()) == 0)
+    return -1;
+
+  np->sz = parent->sz;
+  np->parent = parent;
+  np->pgdir = parent->pgdir;
+  np->ustack = stack;
+
+  // copy over trapframe
+  *np->tf = *parent->tf;
+
+  // clear eax so the child sees 0 if inspected
+  np->tf->eax = 0;
+
+  // execute the given func in userland
+  uint ustack[3];
+  uint sp = (uint) stack + PGSIZE;
+
+  ustack[0] = 0xffffffff;
+  ustack[1] = (uint) arg1;
+  ustack[2] = (uint) arg2;
+
+  sp -= sizeof(ustack);
+
+  if(copyout(np->pgdir, sp, ustack, sizeof(ustack)) < 0){
+    kfree(np->kstack);
+    np->kstack = 0;
+    acquire(&ptable.lock);
+    np->pgdir = 0;
+    np->sz = 0;
+    np->parent = 0;
+    np->ustack = 0;
+    np->pid = 0;
+    np->state = UNUSED;
+    release(&ptable.lock);
+    return -1;
+  }
+
+
+  np->tf->esp = sp;
+  np->tf->eip = (uint)func;
+
+  // Copy open file descriptors, cwd, and name as in fork().
+  for(i = 0; i < NOFILE; i++)
+    if(parent->ofile[i])
+      np->ofile[i] = filedup(parent->ofile[i]);
+  np->cwd = idup(parent->cwd);
+  safestrcpy(np->name, parent->name, sizeof(parent->name));
+
+  pid = np->pid;
+
+  acquire(&ptable.lock);
+  np->state=RUNNABLE;
+  release(&ptable.lock);
+
+  return pid;
+}
+
+// Wait for a child thread sharing the caller's address space to exit.
+// Copies the thread's user stack address into *stack and returns its PID, or -1 if none.
+int
+join(void **stack)
+{
+  struct proc *p;
+  int havekids, pid;
+  struct proc *curproc = myproc();
+
+  if(stack == 0)
+    return -1;
+
+  acquire(&ptable.lock);
+  for(;;){
+    havekids = 0;
+    for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+      if(p->parent != curproc || p->pgdir != curproc->pgdir)
+        continue;
+      havekids = 1;
+      if(p->state == ZOMBIE){
+        pid = p->pid;
+        *stack = p->ustack;
+        kfree(p->kstack);
+        p->kstack = 0;
+        p->pgdir = 0;   // Do NOT freevm: pgdir is shared with parent.
+        p->sz = 0;
+        p->ustack = 0;
+        p->pid = 0;
+        p->parent = 0;
+        p->name[0] = 0;
+        p->killed = 0;
+        p->state = UNUSED;
+        release(&ptable.lock);
+        return pid;
+      }
+    }
+
+    if(!havekids || curproc->killed){
+      release(&ptable.lock);
+      return -1;
+    }
+
+    sleep(curproc, &ptable.lock);
+  }
 }

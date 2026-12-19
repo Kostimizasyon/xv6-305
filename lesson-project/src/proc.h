@@ -52,6 +52,8 @@ struct proc {
   // task 2
   int tickets;
   uint ticks;
+  // task 3
+  void* ustack;                // User stack for the process
 };
 
 // Process memory is laid out contiguously, low addresses first:

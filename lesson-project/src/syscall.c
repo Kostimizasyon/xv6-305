@@ -110,6 +110,10 @@ extern int sys_readcount(void);
 extern int sys_settickets(void);
 extern int sys_getpinfo(void);
 
+// task 3
+extern int sys_clone(void);
+extern int sys_join(void);
+
 static int (*syscalls[])(void) = {
 [SYS_fork]    sys_fork,
 [SYS_exit]    sys_exit,
@@ -137,6 +141,9 @@ static int (*syscalls[])(void) = {
 // task 2
 [SYS_settickets] sys_settickets,
 [SYS_getpinfo] sys_getpinfo,
+// task 3
+[SYS_clone]   sys_clone,
+[SYS_join]    sys_join,
 };
 
 #ifdef TRACE
@@ -167,7 +174,10 @@ static char *syscall_names[] = {
 [SYS_readcount] "readcount",
 // task 2
 [SYS_settickets] "settickets",
-[SYS_getpinfo] "getpinfo"
+[SYS_getpinfo] "getpinfo",
+// task 3
+[SYS_clone]   "clone",
+[SYS_join]    "join",
 };
 
 // Optional Task 1: argument types per syscall: i = int, s = string, p = pointer nothing = nothing
@@ -197,7 +207,10 @@ static char *syscall_args[] = {
 [SYS_readcount] "",
 // task 2
 [SYS_settickets] "i",
-[SYS_getpinfo] "p"
+[SYS_getpinfo] "p",
+// task 3
+[SYS_clone]   "pppp",
+[SYS_join]    "p",
 };
 
 #endif

@@ -122,3 +122,37 @@ sys_getpinfo(void)
   // modify the ps with the proctable
   return getpinfo(ps);
 }
+
+// task 3
+
+int
+sys_clone(void)
+{
+  char *fcn, *stack;
+  int arg1, arg2;
+
+  // take args
+  if(argptr(0, &fcn, sizeof(void*)) < 0)
+    return -1;
+  // once again taking argint as we cannot know the type, and cannot 
+  // know size
+  if(argint(1, &arg1) < 0)
+    return -1;
+  if(argint(2, &arg2) < 0)
+    return -1;
+  if(argptr(3, &stack, PGSIZE) < 0)
+    return -1;
+
+  return clone((void(*)(void*, void*))fcn, (void*)arg1, (void*)arg2, (void*)stack);
+}
+
+int
+sys_join(void)
+{
+  char *stack;
+
+  if(argptr(0, &stack, sizeof(void*)) < 0)
+    return -1;
+
+  return join((void**)stack);
+}

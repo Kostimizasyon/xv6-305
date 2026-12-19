@@ -34,3 +34,6 @@ SYSCALL(readcount)
 // task 2
 SYSCALL(settickets)
 SYSCALL(getpinfo)
+// task 3
+SYSCALL(clone)
+SYSCALL(join)
