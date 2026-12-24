@@ -152,22 +152,23 @@ lock_release(lock_t* lock) {
 
 // THREAD
 
-
 // Allocate a page-aligned 1-page user stack via malloc() and start a thread via clone().
 // Stores the original malloc() pointer just below the aligned stack so thread_join()
 // can safely pass the exact original pointer to free().
 int
 thread_create(void (*start_routine)(void *, void *), void *arg1, void *arg2)
 {
+  // clone requires page aligned memory, we get twice that cuz malloc could
+  // give fragmented memory etc
   void *raw = malloc(2 * PGSIZE);
   if(raw == 0)
     return -1;
 
-  // ??????
-
-  // Reserve room for one pointer right before the page-aligned stack base.
+  // move addr down 4 from the stack
   uint addr = (uint)raw + sizeof(void*);
+  // round and set the stack in to the next page boundary
   void *stack = (void*)((addr + PGSIZE - 1) & ~(PGSIZE - 1));
+  // write raw into 4 bits before the stack
   ((void**)stack)[-1] = raw;
 
   int pid = clone(start_routine, arg1, arg2, stack);
@@ -180,7 +181,8 @@ thread_create(void (*start_routine)(void *, void *), void *arg1, void *arg2)
 
 // Wait for a child thread to exit, free its malloc()'d stack buffer, and return its PID.
 int 
-thread_join(void) {
+thread_join(void)
+{
   void* stack;
 
   // join the latest threads.
@@ -190,7 +192,7 @@ thread_join(void) {
   if(pid < 0)
     return -1;
 
-  // ??????
+  // get the memory of the child
   void *raw = ((void**) stack)[-1];
 
   // free the allocated memory

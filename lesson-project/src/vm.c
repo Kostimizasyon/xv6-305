@@ -322,7 +322,8 @@ copyuvm(pde_t *pgdir, uint sz)
 
   if((d = setupkvm()) == 0)
     return 0;
-  for(i = 0; i < sz; i += PGSIZE){
+  // task 4
+  for(i = PGSIZE; i < sz; i += PGSIZE){
     if((pte = walkpgdir(pgdir, (void *) i, 0)) == 0)
       panic("copyuvm: pte should exist");
     if(!(*pte & PTE_P))
@@ -343,6 +344,8 @@ bad:
   freevm(d);
   return 0;
 }
+
+// task 4 ?????
 
 //PAGEBREAK!
 // Map user virtual address to kernel address.
@@ -385,10 +388,68 @@ copyout(pde_t *pgdir, uint va, void *p, uint len)
   return 0;
 }
 
-//PAGEBREAK!
-// Blank page.
-//PAGEBREAK!
-// Blank page.
-//PAGEBREAK!
-// Blank page.
+// task 4
 
+// Internal helper for mprotect() / munprotect().
+// Validates the entire range first (all-or-nothing) so nothing changes on failure.
+// If mode == 0 -> clears PTE_W (read-only).
+// If mode != 0 -> sets PTE_W (read-write).
+
+static int
+protect_helper(void* addr, int len, int mode)
+{
+  struct proc *curproc = myproc();
+  uint start = (uint)addr;
+  uint max_pages;
+  pte_t *pte;
+  int i;
+
+
+  // addr cant be bigger than the cur procs size 
+  // also we need a page (len must be > 0)
+  if  (len <= 0 || ( uint )addr >= curproc->sz || ( (uint)addr % PGSIZE ) != 0 || (uint)addr < PGSIZE) 
+    return -1;
+
+  // Prevent integer overflow and verify range stays within allocated user pages.
+  max_pages = (PGROUNDUP(curproc->sz) - start) / PGSIZE;
+  if((uint)len > max_pages)
+    return -1;
+
+
+// ?????
+  // Pass 1: verify every page in the range is present and user-accessible
+  for(i = 0; i < len; i++){
+    pte = walkpgdir(curproc->pgdir, (void*)(start + (uint)i * PGSIZE), 0);
+    if(pte == 0 || (*pte & PTE_P) == 0 || (*pte & PTE_U) == 0)
+      return -1;
+  }
+
+// ?????
+  // Pass 2: apply the new protection bits.
+  for(i = 0; i < len; i++){
+    pte = walkpgdir(curproc->pgdir, (void*)(start + (uint)i * PGSIZE), 0);
+    if(mode)
+      *pte |= PTE_W;
+    else
+      *pte &= ~PTE_W;
+  }
+
+// ?????
+  // Flush the TLB by reloading CR3 so hardware sees updated PTEs immediately.
+  lcr3(V2P(curproc->pgdir));
+  return 0;
+}
+
+// we aim to render a len of pages readonly
+int
+mprotect(void* addr, int len) 
+{
+  return protect_helper(addr,len,0);
+}
+
+// we aim to turn len of pages back from readonly
+int
+munprotect(void* addr, int len) 
+{
+  return protect_helper(addr,len,1);
+}

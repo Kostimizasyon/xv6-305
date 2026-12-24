@@ -32,6 +32,9 @@ int getpinfo(struct pstat *);
 // task 3
 int clone(void(*fnc)(void*, void*), void* arg1, void* arg2, void* stack);
 int join(void** stack);
+// task 4
+int mprotect(void* addr, int len);
+int munprotect(void* addr, int len);
 
 // ulib.c
 int stat(const char*, struct stat*);

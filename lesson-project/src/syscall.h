@@ -31,3 +31,7 @@
 // task 3
 #define SYS_clone 25
 #define SYS_join 26
+
+// task 4
+#define SYS_mprotect   27
+#define SYS_munprotect 28

@@ -736,9 +736,11 @@ clone(void (*func)(void*, void* ), void* arg1, void* arg2, void* stack)
 
   struct proc *parent = myproc();
 
-  // Validate stack: non-null, page-aligned, and fits one full page inside parent->sz.
+  // validate the 
   if(stack == 0 || ((uint)stack % PGSIZE) != 0)
     return -1;
+
+  // since the processes memory lives inside of the parent, it shouldnt overflow the parent
   if((uint)stack >= parent->sz || (uint)stack + PGSIZE > parent->sz)
     return -1;
 
@@ -746,9 +748,14 @@ clone(void (*func)(void*, void* ), void* arg1, void* arg2, void* stack)
   if((np = allocproc()) == 0)
     return -1;
 
+  // copy over data from parent
   np->sz = parent->sz;
   np->parent = parent;
+
+  // parent and child share same memory space
   np->pgdir = parent->pgdir;
+
+  // new field
   np->ustack = stack;
 
   // copy over trapframe
@@ -757,16 +764,19 @@ clone(void (*func)(void*, void* ), void* arg1, void* arg2, void* stack)
   // clear eax so the child sees 0 if inspected
   np->tf->eax = 0;
 
-  // execute the given func in userland
+  // execute the given func in userland (cdecl)
   uint ustack[3];
-  uint sp = (uint) stack + PGSIZE;
+  uint sp = (uint)  + PGSIZE;
 
+  // stack grows downward
   ustack[0] = 0xffffffff;
   ustack[1] = (uint) arg1;
   ustack[2] = (uint) arg2;
 
+  // go back so the sp points to the correct part of the stack to write
   sp -= sizeof(ustack);
 
+  // write the 12 bites into the processes stack
   if(copyout(np->pgdir, sp, ustack, sizeof(ustack)) < 0){
     kfree(np->kstack);
     np->kstack = 0;
@@ -781,8 +791,10 @@ clone(void (*func)(void*, void* ), void* arg1, void* arg2, void* stack)
     return -1;
   }
 
-
+  // set the sp
   np->tf->esp = sp;
+
+  // set pc to the new func so it immediatly gets ran
   np->tf->eip = (uint)func;
 
   // Copy open file descriptors, cwd, and name as in fork().
@@ -817,15 +829,18 @@ join(void **stack)
   for(;;){
     havekids = 0;
     for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+      // we added the or to check for child processes
       if(p->parent != curproc || p->pgdir != curproc->pgdir)
         continue;
+      // found a child
       havekids = 1;
+      // if zombie kill it
       if(p->state == ZOMBIE){
         pid = p->pid;
         *stack = p->ustack;
         kfree(p->kstack);
         p->kstack = 0;
-        p->pgdir = 0;   // Do NOT freevm: pgdir is shared with parent.
+        p->pgdir = 0;  
         p->sz = 0;
         p->ustack = 0;
         p->pid = 0;

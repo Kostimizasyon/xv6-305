@@ -37,3 +37,6 @@ SYSCALL(getpinfo)
 // task 3
 SYSCALL(clone)
 SYSCALL(join)
+// task 4
+SYSCALL(mprotect)
+SYSCALL(munprotect)

@@ -19,8 +19,18 @@ fetchint(uint addr, int *ip)
 {
   struct proc *curproc = myproc();
 
-  if(addr >= curproc->sz || addr+4 > curproc->sz)
+  // task 4
+
+
+    // addr should always be above or equal to pgsize as we start from pgsize now other
+    // than the init process
+  if (( addr < PGSIZE 
+    // curproc size will be PGSIZE on init as it will start from 0 on exec init
+    // so this allows us to let go of that without an error call
+    && curproc->sz > PGSIZE ) 
+    || addr >= curproc->sz || addr+4 > curproc->sz)
     return -1;
+
   *ip = *(int*)(addr);
   return 0;
 }
@@ -34,7 +44,8 @@ fetchstr(uint addr, char **pp)
   char *s, *ep;
   struct proc *curproc = myproc();
 
-  if(addr >= curproc->sz)
+  // task 4
+  if(( addr < PGSIZE && curproc->sz > PGSIZE ) || addr >= curproc->sz)
     return -1;
   *pp = (char*)addr;
   ep = (char*)curproc->sz;
@@ -63,7 +74,8 @@ argptr(int n, char **pp, int size)
  
   if(argint(n, &i) < 0)
     return -1;
-  if(size < 0 || (uint)i >= curproc->sz || (uint)i+size > curproc->sz)
+  // task 4
+  if( ((uint)i < PGSIZE && curproc->sz > PGSIZE) || size < 0 || (uint)i >= curproc->sz || (uint)i+size > curproc->sz)
     return -1;
   *pp = (char*)i;
   return 0;
@@ -114,6 +126,10 @@ extern int sys_getpinfo(void);
 extern int sys_clone(void);
 extern int sys_join(void);
 
+// task 4
+extern int sys_mprotect(void);
+extern int sys_munprotect(void);
+
 static int (*syscalls[])(void) = {
 [SYS_fork]    sys_fork,
 [SYS_exit]    sys_exit,
@@ -144,6 +160,9 @@ static int (*syscalls[])(void) = {
 // task 3
 [SYS_clone]   sys_clone,
 [SYS_join]    sys_join,
+// task 4
+[SYS_mprotect]   sys_mprotect,
+[SYS_munprotect] sys_munprotect,
 };
 
 #ifdef TRACE
@@ -178,6 +197,9 @@ static char *syscall_names[] = {
 // task 3
 [SYS_clone]   "clone",
 [SYS_join]    "join",
+// task 4
+[SYS_mprotect]   "mprotect",
+[SYS_munprotect] "munprotect",
 };
 
 // Optional Task 1: argument types per syscall: i = int, s = string, p = pointer nothing = nothing
@@ -211,6 +233,9 @@ static char *syscall_args[] = {
 // task 3
 [SYS_clone]   "pppp",
 [SYS_join]    "p",
+// task 4
+[SYS_mprotect]   "pi",
+[SYS_munprotect] "pi",
 };
 
 #endif
