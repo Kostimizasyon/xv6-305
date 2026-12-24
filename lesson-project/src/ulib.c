@@ -172,6 +172,7 @@ thread_create(void (*start_routine)(void *, void *), void *arg1, void *arg2)
   ((void**)stack)[-1] = raw;
 
   int pid = clone(start_routine, arg1, arg2, stack);
+
   if(pid < 0){
     free(raw);
     return -1;

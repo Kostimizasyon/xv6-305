@@ -736,7 +736,7 @@ clone(void (*func)(void*, void* ), void* arg1, void* arg2, void* stack)
 
   struct proc *parent = myproc();
 
-  // validate the 
+  // validate the stack
   if(stack == 0 || ((uint)stack % PGSIZE) != 0)
     return -1;
 
@@ -766,7 +766,7 @@ clone(void (*func)(void*, void* ), void* arg1, void* arg2, void* stack)
 
   // execute the given func in userland (cdecl)
   uint ustack[3];
-  uint sp = (uint)  + PGSIZE;
+  uint sp = (uint)stack  + PGSIZE;
 
   // stack grows downward
   ustack[0] = 0xffffffff;
@@ -781,6 +781,7 @@ clone(void (*func)(void*, void* ), void* arg1, void* arg2, void* stack)
     kfree(np->kstack);
     np->kstack = 0;
     acquire(&ptable.lock);
+    // freeuvm
     np->pgdir = 0;
     np->sz = 0;
     np->parent = 0;

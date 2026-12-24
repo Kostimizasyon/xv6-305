@@ -21,7 +21,6 @@ fetchint(uint addr, int *ip)
 
   // task 4
 
-
     // addr should always be above or equal to pgsize as we start from pgsize now other
     // than the init process
   if (( addr < PGSIZE 

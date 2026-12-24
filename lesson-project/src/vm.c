@@ -415,8 +415,6 @@ protect_helper(void* addr, int len, int mode)
   if((uint)len > max_pages)
     return -1;
 
-
-// ?????
   // Pass 1: verify every page in the range is present and user-accessible
   for(i = 0; i < len; i++){
     pte = walkpgdir(curproc->pgdir, (void*)(start + (uint)i * PGSIZE), 0);
@@ -424,7 +422,6 @@ protect_helper(void* addr, int len, int mode)
       return -1;
   }
 
-// ?????
   // Pass 2: apply the new protection bits.
   for(i = 0; i < len; i++){
     pte = walkpgdir(curproc->pgdir, (void*)(start + (uint)i * PGSIZE), 0);
@@ -434,7 +431,6 @@ protect_helper(void* addr, int len, int mode)
       *pte &= ~PTE_W;
   }
 
-// ?????
   // Flush the TLB by reloading CR3 so hardware sees updated PTEs immediately.
   lcr3(V2P(curproc->pgdir));
   return 0;
